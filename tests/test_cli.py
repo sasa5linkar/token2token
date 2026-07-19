@@ -128,6 +128,73 @@ def test_initialize_model_dispatches_modern_object_paths(monkeypatch, tmp_path):
     assert calls[0]["verify_reload"] is False
 
 
+def test_evaluate_dispatches_baseline_and_markdown(monkeypatch, tmp_path):
+    import transformers
+
+    import token2token.evaluation as evaluation_module
+
+    tokenizer_objects = {"current": object(), "baseline": object()}
+    monkeypatch.setattr(
+        transformers.AutoTokenizer,
+        "from_pretrained",
+        lambda name: tokenizer_objects[name],
+    )
+    monkeypatch.setattr(
+        evaluation_module,
+        "load_evaluation_texts",
+        lambda path: [f"loaded:{path}"],
+    )
+    calls = []
+
+    def fake_evaluate(tokenizer, texts, **kwargs):
+        calls.append((tokenizer, texts, kwargs))
+        return {"correctness": {}, "timing": {}}
+
+    monkeypatch.setattr(evaluation_module, "evaluate_tokenizer", fake_evaluate)
+    monkeypatch.setattr(
+        evaluation_module,
+        "render_evaluation_markdown",
+        lambda result, title: f"# {title}\nrendered",
+    )
+    output = tmp_path / "report.md"
+
+    result = cli.main(
+        [
+            "evaluate",
+            "--tokenizer",
+            "current",
+            "--baseline",
+            "baseline",
+            "--input",
+            "serbian.jsonl",
+            "--output",
+            str(output),
+            "--format",
+            "markdown",
+            "--title",
+            "Serbian",
+            "--warmup",
+            "0",
+            "--repeats",
+            "2",
+        ]
+    )
+
+    assert result == 0
+    assert calls == [
+        (
+            tokenizer_objects["current"],
+            ["loaded:serbian.jsonl"],
+            {
+                "baseline": tokenizer_objects["baseline"],
+                "warmup": 0,
+                "repeats": 2,
+            },
+        )
+    ]
+    assert output.read_text(encoding="utf-8") == "# Serbian\nrendered\n"
+
+
 @pytest.mark.parametrize(
     "script_name",
     ["make.py", "make_tokenizer.py", "transform_weights.py"],

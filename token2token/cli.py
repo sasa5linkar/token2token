@@ -111,16 +111,26 @@ def _run_initialize(args, _parser: argparse.ArgumentParser) -> int:
 def _run_evaluate(args, _parser: argparse.ArgumentParser) -> int:
     from transformers import AutoTokenizer
 
-    try:
-        from token2token.evaluation import evaluate_tokenizer
-    except ModuleNotFoundError as error:
-        raise RuntimeError("evaluation support is unavailable in this installation") from error
+    from token2token.evaluation import (
+        evaluate_tokenizer,
+        load_evaluation_texts,
+        render_evaluation_markdown,
+    )
 
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer)
-    with Path(args.input).open(encoding="utf-8") as input_file:
-        texts = [line.rstrip("\n") for line in input_file if line.strip()]
-    result = evaluate_tokenizer(tokenizer, texts)
-    rendered = json.dumps(result, ensure_ascii=False, indent=2)
+    baseline = AutoTokenizer.from_pretrained(args.baseline) if args.baseline else None
+    texts = load_evaluation_texts(args.input)
+    result = evaluate_tokenizer(
+        tokenizer,
+        texts,
+        baseline=baseline,
+        warmup=args.warmup,
+        repeats=args.repeats,
+    )
+    if args.format == "markdown":
+        rendered = render_evaluation_markdown(result, title=args.title)
+    else:
+        rendered = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
     else:
@@ -243,8 +253,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     evaluate_parser = subparsers.add_parser("evaluate", help="evaluate a tokenizer")
     evaluate_parser.add_argument("--tokenizer", required=True)
+    evaluate_parser.add_argument("--baseline")
     evaluate_parser.add_argument("--input", required=True)
     evaluate_parser.add_argument("--output")
+    evaluate_parser.add_argument("--format", choices=("json", "markdown"), default="json")
+    evaluate_parser.add_argument("--title", default="Tokenizer Evaluation")
+    evaluate_parser.add_argument("--warmup", type=int, default=1)
+    evaluate_parser.add_argument("--repeats", type=int, default=3)
     evaluate_parser.set_defaults(handler=_run_evaluate)
 
     return parser
