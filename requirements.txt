@@ -1,4 +1,7 @@
-requests
-transformers
-numpy
-tqdm
+datasets>=4.8,<5
+numpy>=1.26,<3
+requests>=2.31,<3
+tokenizers>=0.22,<0.24
+torch>=2.2,<3
+tqdm>=4.66,<5
+transformers>=5.0,<6
