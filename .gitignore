@@ -109,3 +109,4 @@ venv.bak/
 perfect_continuation_tokenizer.json
 /my-tokenizer
 /my-pruned-tokenizer
+.worktrees/
