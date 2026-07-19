@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from json import dumps, loads
 from pathlib import Path
 from typing import Any, Literal
@@ -39,6 +39,7 @@ class AdaptationManifest:
     protected_ids: tuple[int, ...]
     invariant_results: dict[str, bool]
     training: dict[str, Any]
+    composition_plans: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
@@ -61,6 +62,7 @@ class AdaptationResult:
     baseline_tokenizer_path: Path | None = None
     vocab_map_path: Path | None = None
     manifest_path: Path | None = None
+    composition_plan_path: Path | None = None
 
     @property
     def new_vocab_map(self) -> dict[str, int]:
@@ -478,16 +480,30 @@ def adapt_tokenizer_workflow(
         "max_token_length": max_token_length,
         "num_workers_compatibility_argument": num_workers,
     }
-    manifest = replace(result.manifest, training=training_metadata)
+    from token2token.tokenizer_extension.composition import (
+        build_composition_plan,
+        serialize_composition_plans,
+    )
+
+    composition_plans = build_composition_plan(original, result.new_vocab_map)
+    manifest = replace(
+        result.manifest,
+        training=training_metadata,
+        composition_plans={
+            str(token_id): plan.to_dict() for token_id, plan in sorted(composition_plans.items())
+        },
+    )
     destination = Path(get_savedir(savedir))
     baseline_path = destination / "my-pruned-tokenizer"
     extended_path = destination / "my-tokenizer"
     vocab_map_path = extended_path / "new_vocab_map.json"
     manifest_path = extended_path / "adaptation_manifest.json"
+    composition_plan_path = extended_path / "composition_plan.json"
     _save_tokenizer(baseline, baseline_path)
     _save_tokenizer(result.tokenizer, extended_path)
     j_dump(result.new_vocab_map, vocab_map_path)
     j_dump(manifest.to_dict(), manifest_path)
+    serialize_composition_plans(composition_plans, composition_plan_path)
     return replace(
         result,
         manifest=manifest,
@@ -496,4 +512,5 @@ def adapt_tokenizer_workflow(
         baseline_tokenizer_path=baseline_path,
         vocab_map_path=vocab_map_path,
         manifest_path=manifest_path,
+        composition_plan_path=composition_plan_path,
     )
