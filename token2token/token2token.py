@@ -41,8 +41,7 @@ class Token2token:
         path=None,
     ):
         complete_mapping = all(
-            value is not None
-            for value in (lang1, lang2, token2x, token2y, x2token, y2token, x2ys)
+            value is not None for value in (lang1, lang2, token2x, token2y, x2token, y2token, x2ys)
         )
         if complete_mapping:
             self.lang1 = lang1
@@ -90,7 +89,9 @@ class Token2token:
         mappings = {}
         for source_token, entries in data["translations"].items():
             if source_token not in self.token2x:
-                raise ValueError(f"translation source token missing from src_vocab: {source_token!r}")
+                raise ValueError(
+                    f"translation source token missing from src_vocab: {source_token!r}"
+                )
             targets = []
             for entry in entries:
                 if not isinstance(entry, dict) or len(entry) != 1:
@@ -133,13 +134,9 @@ class Token2token:
 
     def compute_summary(self):
         """Compute basic mapping statistics without requiring the source corpus."""
-        target_ids = {
-            target_id for targets in self.x2ys.values() for target_id, _score in targets
-        }
+        target_ids = {target_id for targets in self.x2ys.values() for target_id, _score in targets}
         translation_counts = [len(targets) for targets in self.x2ys.values()]
-        average = (
-            sum(translation_counts) / len(translation_counts) if translation_counts else 0.0
-        )
+        average = sum(translation_counts) / len(translation_counts) if translation_counts else 0.0
         self.summary = {
             "n_valid_tokens": len(self),
             "n_valid_targets": len(target_ids),
@@ -367,9 +364,7 @@ class Token2token:
                 for target_id, score in targets:
                     if target_id not in target_id_to_token:
                         raise ValueError(f"target ID missing from vocabulary: {target_id!r}")
-                    normalized[source_token].append(
-                        {target_id_to_token[target_id]: float(score)}
-                    )
+                    normalized[source_token].append({target_id_to_token[target_id]: float(score)})
 
             payload = {
                 "format_version": FORMAT_VERSION,

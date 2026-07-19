@@ -1,0 +1,31 @@
+{
+  "format_version": 1,
+  "tokenizer_class": "Qwen2Tokenizer",
+  "correctness": {
+    "text_count": 6,
+    "word_count": 14,
+    "character_count": 58,
+    "token_count": 30,
+    "unknown_count": 0,
+    "unique_token_count": 27,
+    "vocabulary_size": 248077,
+    "fertility": 2.142857142857143,
+    "characters_per_token": 1.9333333333333333,
+    "unknown_rate": 0.0,
+    "round_trip_rate": 1.0,
+    "vocabulary_usage_rate": 0.00010883717555436417,
+    "baseline_tokenization_drift_rate": null
+  },
+  "timing": {
+    "warmup": 1,
+    "repeats": 5,
+    "seconds": {
+      "minimum": 0.00021729996660724282,
+      "median": 0.0002243000199086964,
+      "maximum": 0.0002400000230409205
+    },
+    "tokens_per_second_median": 133749.43083915822,
+    "texts_per_second_median": 26749.886167831643
+  },
+  "caveat": "Tokenization and timing metrics are structural measurements; they do not establish downstream linguistic quality."
+}

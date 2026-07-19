@@ -1,0 +1,281 @@
+{
+  "evidence_type": "structural",
+  "linguistic_quality_claim": false,
+  "strategies": {
+    "random": {
+      "audit": {
+        "mode": "append",
+        "strategy": "random",
+        "original_vocab_size": 4,
+        "resulting_vocab_size": 5,
+        "operations": [
+          {
+            "token_id": 4,
+            "token": "ab",
+            "mode": "append",
+            "strategy": "random",
+            "constituent_ids": [
+              1,
+              2
+            ],
+            "bilingual_target_ids": [
+              1,
+              2
+            ]
+          }
+        ],
+        "preserved_ids": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "removed_tokens": {},
+        "tied_before": true,
+        "tied_after": true,
+        "output_initialized": false,
+        "bias_initialized": false,
+        "preserved_input_max_error": 0.0,
+        "preserved_output_max_error": null,
+        "preserved_bias_max_error": null
+      },
+      "diagnostics": {
+        "evidence_type": "structural",
+        "linguistic_quality_claim": false,
+        "strategy": "random",
+        "preserved_row_max_error": 0.0,
+        "new_rows": [
+          {
+            "token": "ab",
+            "token_id": 4,
+            "row_norm": 0.06749876588582993,
+            "constituent_mean_norm": 44.317039489746094,
+            "cosine_to_constituent_mean": -0.2459830641746521
+          }
+        ],
+        "reload_verified": true,
+        "forward_verified": true
+      }
+    },
+    "global_mean": {
+      "audit": {
+        "mode": "append",
+        "strategy": "global_mean",
+        "original_vocab_size": 4,
+        "resulting_vocab_size": 5,
+        "operations": [
+          {
+            "token_id": 4,
+            "token": "ab",
+            "mode": "append",
+            "strategy": "global_mean",
+            "constituent_ids": [
+              1,
+              2
+            ],
+            "bilingual_target_ids": [
+              1,
+              2
+            ]
+          }
+        ],
+        "preserved_ids": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "removed_tokens": {},
+        "tied_before": true,
+        "tied_after": true,
+        "output_initialized": false,
+        "bias_initialized": false,
+        "preserved_input_max_error": 0.0,
+        "preserved_output_max_error": null,
+        "preserved_bias_max_error": null
+      },
+      "diagnostics": {
+        "evidence_type": "structural",
+        "linguistic_quality_claim": false,
+        "strategy": "global_mean",
+        "preserved_row_max_error": 0.0,
+        "new_rows": [
+          {
+            "token": "ab",
+            "token_id": 4,
+            "row_norm": 44.317039489746094,
+            "constituent_mean_norm": 44.317039489746094,
+            "cosine_to_constituent_mean": 1.0
+          }
+        ],
+        "reload_verified": true,
+        "forward_verified": true
+      }
+    },
+    "constituent_mean": {
+      "audit": {
+        "mode": "append",
+        "strategy": "constituent_mean",
+        "original_vocab_size": 4,
+        "resulting_vocab_size": 5,
+        "operations": [
+          {
+            "token_id": 4,
+            "token": "ab",
+            "mode": "append",
+            "strategy": "constituent_mean",
+            "constituent_ids": [
+              1,
+              2
+            ],
+            "bilingual_target_ids": [
+              1,
+              2
+            ]
+          }
+        ],
+        "preserved_ids": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "removed_tokens": {},
+        "tied_before": true,
+        "tied_after": true,
+        "output_initialized": false,
+        "bias_initialized": false,
+        "preserved_input_max_error": 0.0,
+        "preserved_output_max_error": null,
+        "preserved_bias_max_error": null
+      },
+      "diagnostics": {
+        "evidence_type": "structural",
+        "linguistic_quality_claim": false,
+        "strategy": "constituent_mean",
+        "preserved_row_max_error": 0.0,
+        "new_rows": [
+          {
+            "token": "ab",
+            "token_id": 4,
+            "row_norm": 44.317039489746094,
+            "constituent_mean_norm": 44.317039489746094,
+            "cosine_to_constituent_mean": 1.0
+          }
+        ],
+        "reload_verified": true,
+        "forward_verified": true
+      }
+    },
+    "length_weighted": {
+      "audit": {
+        "mode": "append",
+        "strategy": "length_weighted",
+        "original_vocab_size": 4,
+        "resulting_vocab_size": 5,
+        "operations": [
+          {
+            "token_id": 4,
+            "token": "ab",
+            "mode": "append",
+            "strategy": "length_weighted",
+            "constituent_ids": [
+              1,
+              2
+            ],
+            "bilingual_target_ids": [
+              1,
+              2
+            ]
+          }
+        ],
+        "preserved_ids": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "removed_tokens": {},
+        "tied_before": true,
+        "tied_after": true,
+        "output_initialized": false,
+        "bias_initialized": false,
+        "preserved_input_max_error": 0.0,
+        "preserved_output_max_error": null,
+        "preserved_bias_max_error": null
+      },
+      "diagnostics": {
+        "evidence_type": "structural",
+        "linguistic_quality_claim": false,
+        "strategy": "length_weighted",
+        "preserved_row_max_error": 0.0,
+        "new_rows": [
+          {
+            "token": "ab",
+            "token_id": 4,
+            "row_norm": 44.317039489746094,
+            "constituent_mean_norm": 44.317039489746094,
+            "cosine_to_constituent_mean": 1.0
+          }
+        ],
+        "reload_verified": true,
+        "forward_verified": true
+      }
+    },
+    "mapping_weighted": {
+      "audit": {
+        "mode": "append",
+        "strategy": "mapping_weighted",
+        "original_vocab_size": 4,
+        "resulting_vocab_size": 5,
+        "operations": [
+          {
+            "token_id": 4,
+            "token": "ab",
+            "mode": "append",
+            "strategy": "mapping_weighted",
+            "constituent_ids": [
+              1,
+              2
+            ],
+            "bilingual_target_ids": [
+              1,
+              2
+            ]
+          }
+        ],
+        "preserved_ids": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "removed_tokens": {},
+        "tied_before": true,
+        "tied_after": true,
+        "output_initialized": false,
+        "bias_initialized": false,
+        "preserved_input_max_error": 0.0,
+        "preserved_output_max_error": null,
+        "preserved_bias_max_error": null
+      },
+      "diagnostics": {
+        "evidence_type": "structural",
+        "linguistic_quality_claim": false,
+        "strategy": "mapping_weighted",
+        "preserved_row_max_error": 0.0,
+        "new_rows": [
+          {
+            "token": "ab",
+            "token_id": 4,
+            "row_norm": 49.91993713378906,
+            "constituent_mean_norm": 44.317039489746094,
+            "cosine_to_constituent_mean": 0.9998626112937927
+          }
+        ],
+        "reload_verified": true,
+        "forward_verified": true
+      }
+    }
+  }
+}

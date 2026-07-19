@@ -1,0 +1,117 @@
+{
+  "evidence_type": "synthetic_structural",
+  "training": {
+    "requested_size": 12,
+    "produced_size": 12,
+    "exhausted": false,
+    "exhaustion_reason": "requested_size_reached",
+    "tokens": [
+      "je",
+      "је",
+      "an",
+      "av",
+      "anje",
+      "bav",
+      "ik",
+      "ju",
+      "jez",
+      "jezik",
+      "jubav",
+      "ki"
+    ]
+  },
+  "baseline": {
+    "format_version": 1,
+    "tokenizer_class": "Tokenizer",
+    "correctness": {
+      "text_count": 6,
+      "word_count": 14,
+      "character_count": 58,
+      "token_count": 58,
+      "unknown_count": 0,
+      "unique_token_count": 35,
+      "vocabulary_size": 48,
+      "fertility": 4.142857142857143,
+      "characters_per_token": 1.0,
+      "unknown_rate": 0.0,
+      "round_trip_rate": 0.0,
+      "vocabulary_usage_rate": 0.7291666666666666,
+      "baseline_tokenization_drift_rate": null
+    },
+    "timing": {
+      "warmup": 1,
+      "repeats": 5,
+      "seconds": {
+        "minimum": 6.370001938194036e-05,
+        "median": 6.600003689527512e-05,
+        "maximum": 6.849999772384763e-05
+      },
+      "tokens_per_second_median": 878787.387528751,
+      "texts_per_second_median": 90909.04008918114
+    },
+    "caveat": "Tokenization and timing metrics are structural measurements; they do not establish downstream linguistic quality."
+  },
+  "append": {
+    "format_version": 1,
+    "tokenizer_class": "Tokenizer",
+    "correctness": {
+      "text_count": 6,
+      "word_count": 14,
+      "character_count": 58,
+      "token_count": 41,
+      "unknown_count": 0,
+      "unique_token_count": 32,
+      "vocabulary_size": 60,
+      "fertility": 2.9285714285714284,
+      "characters_per_token": 1.4146341463414633,
+      "unknown_rate": 0.0,
+      "round_trip_rate": 0.0,
+      "vocabulary_usage_rate": 0.5333333333333333,
+      "baseline_tokenization_drift_rate": 1.0
+    },
+    "timing": {
+      "warmup": 1,
+      "repeats": 5,
+      "seconds": {
+        "minimum": 5.600001895800233e-05,
+        "median": 5.659996531903744e-05,
+        "maximum": 7.03000114299357e-05
+      },
+      "tokens_per_second_median": 724382.069298011,
+      "texts_per_second_median": 106007.13209239187
+    },
+    "caveat": "Tokenization and timing metrics are structural measurements; they do not establish downstream linguistic quality."
+  },
+  "recycle": {
+    "format_version": 1,
+    "tokenizer_class": "Tokenizer",
+    "correctness": {
+      "text_count": 6,
+      "word_count": 14,
+      "character_count": 58,
+      "token_count": 41,
+      "unknown_count": 0,
+      "unique_token_count": 32,
+      "vocabulary_size": 48,
+      "fertility": 2.9285714285714284,
+      "characters_per_token": 1.4146341463414633,
+      "unknown_rate": 0.0,
+      "round_trip_rate": 0.0,
+      "vocabulary_usage_rate": 0.6666666666666666,
+      "baseline_tokenization_drift_rate": 1.0
+    },
+    "timing": {
+      "warmup": 1,
+      "repeats": 5,
+      "seconds": {
+        "minimum": 5.600001895800233e-05,
+        "median": 5.630002124235034e-05,
+        "maximum": 0.000125700025819242
+      },
+      "tokens_per_second_median": 728241.2882849631,
+      "texts_per_second_median": 106571.89584657997
+    },
+    "caveat": "Tokenization and timing metrics are structural measurements; they do not establish downstream linguistic quality."
+  },
+  "caveat": "Synthetic character-level BPE fixture; not evidence of downstream quality."
+}

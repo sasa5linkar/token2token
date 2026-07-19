@@ -98,8 +98,7 @@ def build_aligned_dataset(
             DEFAULT_DATASET,
             split=split,
             data_files=(
-                f"dev/{dataset_lang1}-{dataset_lang2}/"
-                f"{dataset_lang1}-{dataset_lang2}.parquet"
+                f"dev/{dataset_lang1}-{dataset_lang2}/{dataset_lang1}-{dataset_lang2}.parquet"
             ),
             streaming=streaming,
         )

@@ -44,9 +44,9 @@ def _score_source_token(
             if collocate_total <= 0:
                 continue
             collocate_target_count = x2ys.get(collocate_id, {}).get(target_id, 0)
-            normalized -= (
-                collocate_count / float(source_count)
-            ) * (collocate_target_count / float(collocate_total))
+            normalized -= (collocate_count / float(source_count)) * (
+                collocate_target_count / float(collocate_total)
+            )
 
         score = normalized if score_mode == "normalized" else normalized * source_count
         if min_score is not None and score <= min_score:

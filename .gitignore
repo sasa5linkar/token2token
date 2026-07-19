@@ -46,6 +46,7 @@ coverage.xml
 *.cover
 .hypothesis/
 .pytest_cache/
+.ruff_cache/
 
 # Translations
 *.mo
@@ -109,4 +110,8 @@ venv.bak/
 perfect_continuation_tokenizer.json
 /my-tokenizer
 /my-pruned-tokenizer
+.verification/
+/outputs/
+/transformed-model/
+/extension.json
 .worktrees/
