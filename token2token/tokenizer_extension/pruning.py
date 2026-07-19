@@ -1,53 +1,86 @@
-from token2token.utils import load_hf_tokenizer, get_vocab_and_merges, add_translit_normilizer
-from json import loads, dumps
-from tokenizers import Tokenizer
-from re import compile
+from __future__ import annotations
 
+import re
+from collections.abc import Iterable
 
+from token2token.utils import load_hf_tokenizer
 
 patterns = {
-    "zh" : compile(r'[\u4e00-\u9fff\u3400-\u4dbf]'),
-    "cyr": compile(r'[\u0400-\u04FF\u0500-\u052F]'),
-    "both": compile(r'[\u4e00-\u9fff\u3400-\u4dbf\u0400-\u04FF\u0500-\u052F]'),
-    "all" : compile(r'[\s\S]')
-} 
+    "zh": re.compile("[\u4e00-\u9fff\u3400-\u4dbf]"),
+    "cyr": re.compile("[\u0400-\u04ff\u0500-\u052f]"),
+    "both": re.compile("[\u4e00-\u9fff\u3400-\u4dbf\u0400-\u04ff\u0500-\u052f]"),
+    "all": re.compile("[\\s\\S]"),
+}
+
+
+def _backend(tokenizer):
+    return getattr(tokenizer, "_tokenizer", tokenizer)
+
+
+def _special_ids(tokenizer) -> set[int]:
+    from json import loads
+
+    config = loads(_backend(tokenizer).to_str())
+    result = set(getattr(tokenizer, "all_special_ids", ()) or ())
+    result.update(
+        token["id"]
+        for token in config.get("added_tokens", ()) or ()
+        if token.get("special") and isinstance(token.get("id"), int)
+    )
+    return result
+
+
+def select_recyclable_ids(
+    tokenizer,
+    prune_target: str,
+    *,
+    protected_ids: Iterable[int] = (),
+    limit: int | None = None,
+) -> list[int]:
+    """Select matching BPE model IDs only under an explicit script policy."""
+    if prune_target not in patterns:
+        choices = ", ".join(patterns)
+        raise ValueError(f"prune_target must be one of: {choices}")
+    if limit is not None and limit < 0:
+        raise ValueError("limit cannot be negative")
+
+    from json import loads
+
+    config = loads(_backend(tokenizer).to_str())
+    model = config.get("model") or {}
+    if model.get("type") != "BPE":
+        raise ValueError("tokenizer pruning requires a BPE tokenizer")
+    protected = set(protected_ids).union(_special_ids(tokenizer))
+    matcher = patterns[prune_target]
+    selected = []
+    for token, token_id in sorted(model["vocab"].items(), key=lambda item: item[1]):
+        if token_id in protected:
+            continue
+        try:
+            decoded = _backend(tokenizer).decode([token_id], skip_special_tokens=False)
+        except TypeError:
+            decoded = _backend(tokenizer).decode([token_id])
+        if matcher.search(decoded or token):
+            selected.append(token_id)
+            if limit is not None and len(selected) >= limit:
+                break
+    return selected
 
 
 def prune_tokenizer(tokenizer_name, prune_target="both", no_translit=False):
-    if prune_target not in patterns:
-        raise ValueError(f"unrecognized --prune_target argument. Options: {', '.join(list(patterns.keys()))}")
+    """Compatibility wrapper that replaces explicitly selected IDs with placeholders."""
+    from token2token.tokenizer_extension.adaptation import recycle_tokens
 
     tokenizer = load_hf_tokenizer(tokenizer_name)
-
-    cfg = loads(tokenizer._tokenizer.to_str())
-    vocab, merges = get_vocab_and_merges(tokenizer)
-
-    new_vocab_tokens = {}
-    pruned_tokens_map = {}
-
-    i = 0
-    for token, token_id in vocab.items():
-        decoded = tokenizer.decode([token_id])
-        if patterns[prune_target].search(decoded):
-            new_vocab_tokens[f"<redacted_{str(i)}>"]=token_id
-            pruned_tokens_map[token] = token_id
-            i += 1
-        else:
-            new_vocab_tokens[token] = token_id
-
-    pruned_tokens = set(pruned_tokens_map.keys())
-    cfg["model"]["vocab"] = new_vocab_tokens
-
-    cfg["model"]["merges"] = [
-        f"{m[0]} {m[1]}" 
-        for m in merges
-        if m[0] not in pruned_tokens and m[1] not in pruned_tokens and "".join(m) not in pruned_tokens
-    ]
-
-    cfg["added_tokens"] = [
-        dict(token, id=token["id"])
-        for token in cfg["added_tokens"] if token["content"] not in pruned_tokens
-    ]
-
-    tokenizer._tokenizer = Tokenizer.from_str(dumps(cfg))
-    return tokenizer, i, pruned_tokens_map
+    selected_ids = select_recyclable_ids(tokenizer, prune_target)
+    vocab = tokenizer.get_vocab()
+    token_by_id = {token_id: token for token, token_id in vocab.items()}
+    removed_map = {token_by_id[token_id]: token_id for token_id in selected_ids}
+    placeholders = [f"<redacted_{index}>" for index in range(len(selected_ids))]
+    result = recycle_tokens(
+        tokenizer,
+        placeholders,
+        recycle_ids=selected_ids,
+        script_mode="preserve" if no_translit else "latinize",
+    )
+    return result.tokenizer, len(selected_ids), removed_map

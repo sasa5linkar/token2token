@@ -62,11 +62,16 @@ def _run_adapt(args, _parser: argparse.ArgumentParser) -> int:
         model=args.model,
         dataset=args.dataset,
         split=args.split,
+        text_column=args.text_column,
+        mode=args.mode,
+        script_mode=args.script_mode,
         prune_target=args.prune_target,
         extension_size=args.extension_size,
         no_translit=args.no_translit,
         savedir=args.savedir,
         n_lines=args.n_lines,
+        min_frequency=args.min_frequency,
+        max_token_length=args.max_token_length,
         num_workers=args.num_workers,
     )
     return 0
@@ -162,15 +167,26 @@ def build_parser() -> argparse.ArgumentParser:
     adapt_parser.add_argument("--model", required=True)
     adapt_parser.add_argument("--dataset")
     adapt_parser.add_argument("--split", default="train")
+    adapt_parser.add_argument("--text-column", default="text")
+    adapt_parser.add_argument("--mode", choices=("append", "recycle"), default="append")
     adapt_parser.add_argument(
-        "--prune-target", "--prune_target", dest="prune_target", default="both"
+        "--script-mode",
+        choices=("preserve", "latinize", "cyrillic"),
+        default="preserve",
     )
+    adapt_parser.add_argument("--prune-target", "--prune_target", dest="prune_target")
     adapt_parser.add_argument(
         "--extension-size", "--extension_size", dest="extension_size", type=int
     )
     adapt_parser.add_argument(
-        "--no-translit", "--no_translit", dest="no_translit", action="store_true"
+        "--no-translit",
+        "--no_translit",
+        dest="no_translit",
+        action="store_true",
+        default=None,
     )
+    adapt_parser.add_argument("--min-frequency", type=int, default=1)
+    adapt_parser.add_argument("--max-token-length", type=int)
     adapt_parser.add_argument("--n-lines", "--n_lines", dest="n_lines", type=int)
     adapt_parser.add_argument("--savedir")
     adapt_parser.add_argument(
