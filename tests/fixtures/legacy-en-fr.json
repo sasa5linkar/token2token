@@ -1,0 +1,22 @@
+{
+  "src_lang": "en",
+  "tgt_lang": "fr",
+  "src_tokenizer": "legacy-source",
+  "tgt_tokenizer": "legacy-target",
+  "src_vocab": {
+    "apple": 1,
+    "pear": 2
+  },
+  "tgt_vocab": {
+    "pomme": 10,
+    "poire": 11
+  },
+  "translations": {
+    "apple": [
+      {
+        "pomme": 0.5
+      }
+    ],
+    "pear": []
+  }
+}
