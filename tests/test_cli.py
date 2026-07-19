@@ -91,6 +91,43 @@ def test_map_accepts_legacy_language_flags(monkeypatch):
     assert calls[0]["lang2"] == "en"
 
 
+def test_initialize_model_dispatches_modern_object_paths(monkeypatch, tmp_path):
+    import token2token.weights as weights_module
+
+    calls = []
+    monkeypatch.setattr(
+        weights_module,
+        "reinitialize_weights",
+        lambda **kwargs: calls.append(kwargs),
+    )
+
+    result = cli.main(
+        [
+            "initialize-model",
+            "--model",
+            "tiny-model",
+            "--original-tokenizer",
+            "old-tokenizer",
+            "--extended-tokenizer",
+            "new-tokenizer",
+            "--output-dir",
+            str(tmp_path),
+            "--strategy",
+            "length_weighted",
+            "--no-verify-reload",
+        ]
+    )
+
+    assert result == 0
+    assert len(calls) == 1
+    assert calls[0]["model"] == "tiny-model"
+    assert calls[0]["original_tokenizer"] == "old-tokenizer"
+    assert calls[0]["extended_tokenizer_path"] == "new-tokenizer"
+    assert calls[0]["output_dir"] == str(tmp_path)
+    assert calls[0]["initialization_strategy"] == "length_weighted"
+    assert calls[0]["verify_reload"] is False
+
+
 @pytest.mark.parametrize(
     "script_name",
     ["make.py", "make_tokenizer.py", "transform_weights.py"],

@@ -87,14 +87,23 @@ def _run_initialize(args, _parser: argparse.ArgumentParser) -> int:
         extended_tokenizer_path=args.extended_tokenizer,
         pruned_tokenizer_path=args.pruned_tokenizer,
         new_vocab_map_path=args.new_vocab_map,
+        original_tokenizer=args.original_tokenizer,
+        composition_plans=args.composition_plans,
+        initialization_strategy=args.strategy,
+        output_dir=args.output_dir,
+        mapping=args.mapping,
         datapref=args.dataset,
         split=args.split,
         column1=args.column1,
         column2=args.column2,
+        n_lines=args.n_lines,
         reinitialize_old=args.reinitialize_old,
         no_overlap=args.no_overlap,
         num_workers=args.num_workers,
         savedir=args.savedir,
+        sample_text=args.sample_text,
+        verify_reload=not args.no_verify_reload,
+        random_seed=args.random_seed,
     )
     return 0
 
@@ -197,20 +206,39 @@ def build_parser() -> argparse.ArgumentParser:
     init_parser = subparsers.add_parser(
         "initialize-model", help="initialize model rows for an adapted tokenizer"
     )
-    init_parser.add_argument("--lang1", required=True)
-    init_parser.add_argument("--lang2", required=True)
+    init_parser.add_argument("--lang1")
+    init_parser.add_argument("--lang2")
     init_parser.add_argument("--model", required=True)
-    init_parser.add_argument("--extended-tokenizer", required=True)
-    init_parser.add_argument("--pruned-tokenizer", required=True)
-    init_parser.add_argument("--new-vocab-map", required=True)
+    init_parser.add_argument("--original-tokenizer")
+    init_parser.add_argument("--extended-tokenizer")
+    init_parser.add_argument("--pruned-tokenizer")
+    init_parser.add_argument("--new-vocab-map")
+    init_parser.add_argument("--composition-plans")
+    init_parser.add_argument("--mapping")
     init_parser.add_argument("--dataset", "--datapref", dest="dataset")
     init_parser.add_argument("--split", default="train")
     init_parser.add_argument("--column1", default="src_text")
     init_parser.add_argument("--column2", default="tgt_text")
+    init_parser.add_argument("--n-lines", type=int)
+    init_parser.add_argument(
+        "--strategy",
+        choices=(
+            "random",
+            "global_mean",
+            "constituent_mean",
+            "length_weighted",
+            "mapping_weighted",
+        ),
+        default="constituent_mean",
+    )
     init_parser.add_argument("--reinitialize-old", action="store_true")
     init_parser.add_argument("--no-overlap", default="en")
     init_parser.add_argument("--num-workers", type=int, default=8)
     init_parser.add_argument("--savedir")
+    init_parser.add_argument("--output-dir")
+    init_parser.add_argument("--sample-text")
+    init_parser.add_argument("--random-seed", type=int, default=0)
+    init_parser.add_argument("--no-verify-reload", action="store_true")
     init_parser.set_defaults(handler=_run_initialize)
 
     evaluate_parser = subparsers.add_parser("evaluate", help="evaluate a tokenizer")
