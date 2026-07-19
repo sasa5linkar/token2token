@@ -10,6 +10,7 @@ Upstream baseline: `d52d1e1`
 | Area | Original defect and root cause | Regression evidence | Corrected behavior | Commit |
 |---|---|---|---|---|
 | Packaging | Runtime dependencies and entry points were split across incomplete setup files. | `tests/test_package.py` | `pyproject.toml` is authoritative; clean build and editable install are supported. | `00641b1` |
+| Cross-version constraints | The initially generated lock pinned NumPy 2.5.1 for every supported interpreter, but that release has no Python 3.10 or 3.11 distribution. | `.github/workflows/test.yml` on Python 3.10-3.12 | Environment markers select NumPy 2.2.6 below Python 3.12 and retain the locally verified 2.5.1 pin on Python 3.12. | Final CI fix |
 | Corpus reversal | `Dataset.map` received `reverse` positionally, so row indices could act as booleans. | `tests/test_corpora.py` | A closure captures direction; columns and row limits are validated once. | `37cfe15` |
 | Corpus inputs | The old path required a remote dataset and could repeatedly call `take`. | `tests/test_corpora.py` | In-memory datasets, streams, deterministic limits, and clear text errors work offline. | `37cfe15` |
 | CPE scale | Serial CPE divided by source frequency; multiprocessing returned the unnormalized numerator. | `tests/test_methods.py::test_cpe_implementations_agree` | Both paths call one canonical scorer; `legacy_raw` is explicit. | `dff1236` |
