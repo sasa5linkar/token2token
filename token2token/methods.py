@@ -1,167 +1,271 @@
-# -*- coding: utf-8 -*-
+"""Bilingual co-occurrence counting and association scoring."""
 
-"""
-token2token/methods.py: bilingual lexicon extraction methods
-
-Speed comparison using OpenSubtitles.en-eo (64,485 sentences):
-    - rerank (single process): 105s
-    - rerank_mp (multiprocessing), 8 CPUs: 33s (3.2x faster)
-    - rerank_mp (multiprocessing), 16 CPUs: 26s (4.0x faster)
-    - rerank_mp (multiprocessing), 32 CPUs: 47s (2.2x faster)
-
-Optimal number of CPUs may differ depending on corpus size.
-"""
+from __future__ import annotations
 
 import itertools as it
-import numpy as np
-import operator
-from tqdm import tqdm
-from multiprocessing import Pool
+import math
 from collections import Counter, defaultdict
 from itertools import chain, product
+from multiprocessing import Pool
+from typing import Literal
+
+from tqdm import tqdm
+
+ScoreMode = Literal["normalized", "legacy_raw"]
 
 
-def rerank(x2ys, x2cnt, x2xs, width, n_trans):
-    """Re-rank word translations by computing CPE scores."""
-    x2ys_cpe = dict()
-    for x, ys in tqdm(x2ys.items()):
-        cntx = x2cnt[x]
-        y_scores = []
-        for y, cnty in sorted(ys.items(), key=operator.itemgetter(1), reverse=True)[:width]:
-            ts = cnty / float(cntx)  # initial translation score
-            if x in x2xs:
-                for x2, cntx2 in x2xs[x].items():  # collocates
-                    p_x_x2 = cntx2 / float(cntx)
-                    p_x2_y2 = 0
-                    if x2 in x2ys:
-                        p_x2_y2 = x2ys[x2].get(y, 0) / float(x2cnt[x2])
-                    ts -= (p_x_x2 * p_x2_y2)
-            y_scores.append((y, ts))
-        # keep top n_trans with scores
-        _ys_ = sorted(y_scores, key=lambda y_score: y_score[1], reverse=True)[:n_trans]
-        x2ys_cpe[x] = _ys_   # <-- now stores list of (y, score)
-    return x2ys_cpe
+def _validate_score_mode(score_mode: str) -> ScoreMode:
+    if score_mode not in {"normalized", "legacy_raw"}:
+        raise ValueError("score_mode must be 'normalized' or 'legacy_raw'")
+    return score_mode
 
 
-def _rerank_mp(x_and_ys, shared_inputs):
-    """Internal multiprocessing function for `rerank_fast()`."""
-    x, ys = x_and_ys
-    x2ys, x2cnt, x2xs, width, n_trans = shared_inputs
+def _score_source_token(
+    source_and_targets,
+    x2ys,
+    x2cnt,
+    x2xs,
+    width,
+    n_trans,
+    score_mode: ScoreMode,
+    min_score,
+):
+    source_id, targets = source_and_targets
+    source_count = x2cnt.get(source_id, 0)
+    if source_count <= 0:
+        raise ValueError(f"source token {source_id!r} has no positive occurrence count")
 
-    sorted_ys = sorted(ys.items(),
-                       key=operator.itemgetter(1),
-                       reverse=True)[:width]
-    if x not in x2xs:
-        return x, sorted_ys[:n_trans]
+    candidates = sorted(targets.items(), key=lambda item: (-item[1], item[0]))[:width]
+    scored = []
+    for target_id, cross_count in candidates:
+        normalized = cross_count / float(source_count)
+        for collocate_id, collocate_count in x2xs.get(source_id, {}).items():
+            collocate_total = x2cnt.get(collocate_id, 0)
+            if collocate_total <= 0:
+                continue
+            collocate_target_count = x2ys.get(collocate_id, {}).get(target_id, 0)
+            normalized -= (
+                collocate_count / float(source_count)
+            ) * (collocate_target_count / float(collocate_total))
 
-    def _correction(y):
-        return sum(
-            cntx2 * x2ys[x2][y] / float(x2cnt[x2])
-            for x2, cntx2 in x2xs[x].items() if x2 in x2ys and y in x2ys[x2]
+        score = normalized if score_mode == "normalized" else normalized * source_count
+        if min_score is not None and score <= min_score:
+            continue
+        scored.append((target_id, score))
+
+    scored.sort(key=lambda item: (-item[1], item[0]))
+    return source_id, scored[:n_trans]
+
+
+def rerank(
+    x2ys,
+    x2cnt,
+    x2xs,
+    width,
+    n_trans,
+    score_mode: ScoreMode = "normalized",
+    min_score=None,
+    show_progress=True,
+):
+    """Re-rank target candidates using controlled predictive effects."""
+    mode = _validate_score_mode(score_mode)
+    results = {}
+    items = sorted(x2ys.items(), key=lambda item: item[0])
+    for source_and_targets in tqdm(items, disable=not show_progress, desc="Re-ranking"):
+        source_id, scores = _score_source_token(
+            source_and_targets,
+            x2ys,
+            x2cnt,
+            x2xs,
+            width,
+            n_trans,
+            mode,
+            min_score,
+        )
+        results[source_id] = scores
+    return results
+
+
+def _rerank_mp(source_and_targets, shared_inputs):
+    """Pickle-friendly worker retained for compatibility with the old module."""
+    if len(shared_inputs) == 5:
+        x2ys, x2cnt, x2xs, width, n_trans = shared_inputs
+        score_mode, min_score = "normalized", None
+    else:
+        x2ys, x2cnt, x2xs, width, n_trans, score_mode, min_score = shared_inputs
+    return _score_source_token(
+        source_and_targets,
+        x2ys,
+        x2cnt,
+        x2xs,
+        width,
+        n_trans,
+        _validate_score_mode(score_mode),
+        min_score,
+    )
+
+
+def rerank_mp(
+    x2ys,
+    x2cnt,
+    x2xs,
+    width,
+    n_trans,
+    num_workers,
+    score_mode: ScoreMode = "normalized",
+    min_score=None,
+    show_progress=True,
+):
+    """Multiprocessing wrapper around the canonical CPE scorer."""
+    mode = _validate_score_mode(score_mode)
+    if num_workers <= 1 or len(x2ys) <= 1:
+        return rerank(
+            x2ys,
+            x2cnt,
+            x2xs,
+            width,
+            n_trans,
+            score_mode=mode,
+            min_score=min_score,
+            show_progress=show_progress,
         )
 
-    y_scores = [(y, cnty - _correction(y)) for y, cnty in sorted_ys]
-    y_scores = sorted(y_scores, key=operator.itemgetter(1), reverse=True)
-    reranked_ys = [y for y in y_scores[:n_trans] if y[1]>0]  # keep (y, score) pairs
-    return x, reranked_ys
-
-
-def rerank_mp(x2ys, x2cnt, x2xs, width, n_trans, num_workers):
-    """Re-rank word translations by computing CPE scores with multiprocessing."""
-    shared_inputs = x2ys, x2cnt, x2xs, width, n_trans
-    print(f"Entering multiprocessing with {num_workers} workers..."
-          f" (#words={len(x2ys)})")
-
-    with Pool(num_workers) as p:
-        # tqdm wraps the zipped iterator so you see progress
-        results = p.starmap(
+    shared_inputs = x2ys, x2cnt, x2xs, width, n_trans, mode, min_score
+    items = sorted(x2ys.items(), key=lambda item: item[0])
+    work = zip(items, it.repeat(shared_inputs), strict=False)
+    with Pool(processes=num_workers) as pool:
+        results = pool.starmap(
             _rerank_mp,
-            tqdm(zip(x2ys.items(), it.repeat(shared_inputs)),
-                 total=len(x2ys),
-                 desc="Re-ranking")
+            tqdm(work, total=len(items), disable=not show_progress, desc="Re-ranking"),
         )
-    x2ys_cpe = dict(results)
-    return x2ys_cpe
+    return dict(results)
 
 
-def get_trans_pmi(x2ys, x2cnt, y2cnt, Nxy, Nx, Ny, width, n_trans):
-    """Use pointwise mutual information to compute scores."""
-    x2ys_pmi = dict()
-    pmi_diff = -np.log2(Nxy) + np.log2(Nx) + np.log2(Ny)
-    for x, ys in tqdm(x2ys.items()):
-        l_scores = []
-        for y, cnt in sorted(ys.items(), key=operator.itemgetter(1),
-                             reverse=True)[:width]:
-            pmi = np.log2(cnt) - np.log2(x2cnt[x]) - np.log2(y2cnt[y])
-            pmi += pmi_diff
-            l_scores.append((y, pmi))
-        trans = sorted(l_scores, key=operator.itemgetter(1, 0), reverse=True)[:n_trans]
-        x2ys_pmi[x] = trans
-
-    return x2ys_pmi
+def get_trans_pmi(x2ys, x2cnt, y2cnt, n_xy, n_x, n_y, width, n_trans):
+    """Compute pointwise mutual information for observed token pairs."""
+    if min(n_xy, n_x, n_y) <= 0:
+        raise ValueError("PMI totals must be positive")
+    pmi_difference = -math.log2(n_xy) + math.log2(n_x) + math.log2(n_y)
+    result = {}
+    for source_id, targets in tqdm(x2ys.items(), desc="PMI"):
+        scores = []
+        candidates = sorted(targets.items(), key=lambda item: (-item[1], item[0]))[:width]
+        for target_id, count in candidates:
+            pmi = (
+                math.log2(count)
+                - math.log2(x2cnt[source_id])
+                - math.log2(y2cnt[target_id])
+                + pmi_difference
+            )
+            scores.append((target_id, pmi))
+        result[source_id] = sorted(scores, key=lambda item: (-item[1], item[0]))[:n_trans]
+    return result
 
 
 def get_vocab(dataset, column, tokenizer=None):
-    word2idx, idx2word, idx2cnt = dict(), dict(), dict()
-    X = [ex[column] for ex in dataset]
-    word2cnt = Counter(list(chain.from_iterable(X))).most_common()
-    if not tokenizer:
-        word2cnt.sort(key=operator.itemgetter(1, 0), reverse=True)
-        for idx, (word, cnt) in enumerate(tqdm(word2cnt)):
-            word2idx[word] = idx
-            idx2word[idx] = word
-            idx2cnt[idx] = cnt
+    """Build token/index mappings and observed corpus counts."""
+    counts = Counter(chain.from_iterable(example[column] for example in dataset))
+    if tokenizer is None:
+        ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+        token_to_id = {token: index for index, (token, _) in enumerate(ranked)}
+        id_to_token = {index: token for token, index in token_to_id.items()}
+        id_to_count = {token_to_id[token]: count for token, count in ranked}
     else:
-        word2idx = tokenizer.get_vocab()
-        idx2word = {v:k for k,v in word2idx.items()}
-        idx2cnt = {word2idx[word]:count for word, count in word2cnt}
+        token_to_id = tokenizer.get_vocab()
+        id_to_token = {index: token for token, index in token_to_id.items()}
+        id_to_count = {
+            token_to_id[token]: count for token, count in counts.items() if token in token_to_id
+        }
+    return token_to_id, id_to_token, id_to_count
 
-    return word2idx, idx2word, idx2cnt
+
+def most_frequent_ids(counts: dict[int, int], limit: int | None) -> set[int]:
+    """Return IDs for the most frequent observed tokens."""
+    if limit is None:
+        return set(counts)
+    if limit < 0:
+        raise ValueError("frequency limit cannot be negative")
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return {token_id for token_id, _ in ranked[:limit]}
 
 
-def update_dicts(dataset, lang1, lang2, vocab1, vocab2, cutoff, n_lines, save_pmi):
-    """Get monolingual and cross-lingual count dictionaries.
+def _legacy_collocate_ids(vocab, cutoff):
+    if cutoff is None or cutoff <= 0:
+        return None
+    return {token_id for token_id in vocab.values() if token_id < cutoff}
 
-    'cutoff' determines how many collocates are considered in each language.
-    """
 
-    def u2_iter(t1, t2, same_ignore=False, cut_t2=None):
-        for _ in product(t1, t2):
-            if (not same_ignore or _[0] != _[1]) and (not cut_t2 or _[1] < cut_t2):
-                yield _
+def update_dicts(
+    dataset,
+    lang1,
+    lang2,
+    vocab1,
+    vocab2,
+    cutoff,
+    n_lines,
+    save_pmi,
+    *,
+    collocate_ids1=None,
+    collocate_ids2=None,
+):
+    """Build monolingual collocate and cross-language count dictionaries."""
+    if collocate_ids1 is None:
+        collocate_ids1 = _legacy_collocate_ids(vocab1, cutoff)
+    if collocate_ids2 is None:
+        collocate_ids2 = _legacy_collocate_ids(vocab2, cutoff)
 
-    def build_ddi():
+    def pair_iter(left, right, *, exclude_same=False, allowed_right=None):
+        for left_id, right_id in product(left, right):
+            if exclude_same and left_id == right_id:
+                continue
+            if allowed_right is not None and right_id not in allowed_right:
+                continue
+            yield left_id, right_id
+
+    def nested_counts():
         return defaultdict(lambda: defaultdict(int))
 
-    x_x_dict = build_ddi()
-    y_y_dict = build_ddi()
-    x_y_dict = build_ddi()
-    y_x_dict = build_ddi()
-    seqlens1 = []
-    seqlens2 = []
+    x_x_counts = nested_counts()
+    y_y_counts = nested_counts()
+    x_y_counts = nested_counts()
+    y_x_counts = nested_counts()
+    sequence_lengths1 = []
+    sequence_lengths2 = []
 
-    for ex in tqdm(dataset, total=n_lines):
-
+    for example in tqdm(dataset, total=n_lines, desc="Counting"):
         if save_pmi:
-            seqlens1.append(len(ex[lang1]))
-            seqlens2.append(len(ex[lang2]))
+            sequence_lengths1.append(len(example[lang1]))
+            sequence_lengths2.append(len(example[lang2]))
 
-        xs = [vocab1[wx] for wx in ex[lang1] if wx in vocab1]
-        ys = [vocab2[wy] for wy in ex[lang2] if wy in vocab2]
+        source_ids = [vocab1[token] for token in example[lang1] if token in vocab1]
+        target_ids = [vocab2[token] for token in example[lang2] if token in vocab2]
 
-        for xx1, xx2 in u2_iter(xs, xs, same_ignore=True, cut_t2=cutoff):
-            x_x_dict[xx1][xx2] += 1
-        for yy1, yy2 in u2_iter(ys, ys, same_ignore=True, cut_t2=cutoff):
-            y_y_dict[yy1][yy2] += 1
-        for xx, yy in u2_iter(xs, ys, same_ignore=False):
-            x_y_dict[xx][yy] += 1
-            y_x_dict[yy][xx] = x_y_dict[xx][yy]
+        for first_id, second_id in pair_iter(
+            source_ids,
+            source_ids,
+            exclude_same=True,
+            allowed_right=collocate_ids1,
+        ):
+            x_x_counts[first_id][second_id] += 1
+        for first_id, second_id in pair_iter(
+            target_ids,
+            target_ids,
+            exclude_same=True,
+            allowed_right=collocate_ids2,
+        ):
+            y_y_counts[first_id][second_id] += 1
+        for source_id, target_id in pair_iter(source_ids, target_ids):
+            x_y_counts[source_id][target_id] += 1
+            y_x_counts[target_id][source_id] += 1
 
-    # convert to ordinary dicts for pickling
-    def ddi2dict(ddi):
-        return {k: dict(v) for k, v in ddi.items()}
+    def to_dict(counts):
+        return {key: dict(value) for key, value in counts.items()}
 
-    return tuple(
-        list(ddi2dict(ddi) for ddi in [x_x_dict, y_y_dict, x_y_dict, y_x_dict])
-        + [seqlens1, seqlens2]
+    return (
+        to_dict(x_x_counts),
+        to_dict(y_y_counts),
+        to_dict(x_y_counts),
+        to_dict(y_x_counts),
+        sequence_lengths1,
+        sequence_lengths2,
     )
