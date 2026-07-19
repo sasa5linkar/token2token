@@ -34,6 +34,7 @@ Upstream baseline: `d52d1e1`
 | Weight workflow | `weights.py` contained empty stubs, swallowed errors, used global `n_lines`, and never saved a model. | `tests/test_weights.py` | Typed transformation saves audits/model/tokenizer, reloads Auto classes, and runs inference. | `78d0522` |
 | Evaluation | No deterministic Serbian or structural initialization evaluation existed. | `tests/test_evaluation.py`, `tests/network/test_hub_integration.py` | Correctness, timing, drift, row diagnostics, tiny-model, and Qwen tokenizer checks are reproducible. | `10854b3` |
 | Release safety | The release workflow could publish placeholder builds without tests. | `.github/workflows/test.yml`, `.github/workflows/python-publish.yml` | Python 3.10-3.12 CI gates release build and trusted publishing. | Final documentation commit |
+| Action runtime | Older GitHub Action majors emitted Node 20 deprecation annotations on hosted runners. | GitHub Actions run `29697205639` | Workflows use maintained Node 24 action majors: checkout v7, setup-python v6, upload-artifact v7, and download-artifact v8. | Final CI maintenance |
 | Generated artifact | Root `extension.json` was a malformed, encoding-corrupted generated tokenizer dump. | Final `git diff --check`, build, and clean-wheel checks | The artifact is removed; generated model/tokenizer directories are ignored. | Final documentation commit |
 
 ## Intentional Compatibility Decisions
